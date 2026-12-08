@@ -177,9 +177,16 @@ classDiagram
         +Update(double deltaSeconds)
         +Pause()
         +Resume()
+        +event CellEntered
         +event Exploded
         +event MineDefused
+        +event ProximityArmed
+        +event ProbeStarted
         +event ProbeFinished
+        +event FlagToggled
+        +event DefuseStarted
+        +event DefuseCancelled
+        +event DogJoined
         +event ArmorLost
         +event LevelWon
         +event LevelLost
@@ -508,8 +515,24 @@ classDiagram
     }
 
     class SoundManager {
+        -List~MediaPlayer~ effectPlayers
+        -MediaPlayer music
+        +double EffectsVolume
+        +double MusicVolume
+        +Load(string soundsFolder)
         +Subscribe(GameSession session)
+        +Unsubscribe(GameSession session)
+        +Play(string name)
         +PlayDetectorBeep(int reading)
+        +StartLoop(string name)
+        +StopLoop()
+        +PlayMusic(string name)
+        +Update(double deltaSeconds, GameSession session)
+        +Dispose()
+    }
+
+    class MediaPlayer {
+        <<WPF>>
     }
 
     class AssetLibrary {
@@ -540,6 +563,8 @@ classDiagram
     GameController --> GameSession
     FieldRenderer ..> AssetLibrary
     HudRenderer ..> AssetLibrary
+    MainForm *-- SoundManager
+    SoundManager *-- "many" MediaPlayer
     SoundManager ..> GameSession
     IRecordStorage <|.. JsonRecordStorage
 ```
@@ -549,6 +574,7 @@ classDiagram
 - `GameController` переводит клавиши в методы модели: стрелки и WASD → `Move`, Q → `UseProbe`, F → `ToggleFlag`, нажатие и отпускание E → `BeginDefuse`/`CancelDefuse`. Логики правил в нём нет.
 - `InputState` помнит, какие клавиши зажаты: это нужно для плавного движения и удержания E, потому что `KeyDown` приходит с задержкой автоповтора.
 - `EffectsLayer` и `SoundManager` подписаны на события модели. Тряска экрана, виньетка и звук живут только в представлении.
+- `SoundManager` принадлежит `MainForm`, а не `GameScreen`, чтобы музыка не обрывалась при смене экрана. Звук играет `System.Windows.Media.MediaPlayer` (`<UseWPF>true</UseWPF>`): в отличие от `SoundPlayer`, он умеет накладывать звуки. Какой звук на какое событие и подводные камни — в [гайде по звуку](sound-guide.md).
 - `AssetLibrary` загружает спрайты один раз по пути от `AppContext.BaseDirectory` (а не от текущей папки) и освобождает их в `Dispose`.
 
 ## Что проверяют тесты
