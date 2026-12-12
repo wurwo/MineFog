@@ -30,7 +30,7 @@ public sealed class GameScreen : IScreen
         this.context = context;
         session = context.Campaign.StartCurrent();
         controller = new GameController(session);
-        fieldRenderer = new FieldRenderer(context.Assets);
+        fieldRenderer = new FieldRenderer(context.Assets, context.Fonts);
         hudRenderer = new HudRenderer(context.Assets, context.Fonts);
         effects = new EffectsLayer(context.Assets);
     }
@@ -78,7 +78,7 @@ public sealed class GameScreen : IScreen
 
         fieldRenderer.Update(deltaSeconds, session);
         effects.Update(deltaSeconds);
-        context.Sounds.Update(deltaSeconds);
+        context.Sounds.Update(deltaSeconds, session);
     }
 
     public void OnKeyPressed(Keys key)

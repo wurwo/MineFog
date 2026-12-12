@@ -21,6 +21,7 @@ public sealed class SoundManager : IDisposable
     private readonly MediaPlayer loop = new();
     private string? currentMusic;
     private double armorSoundTimer = -1;
+    private double tickTimer;
     private bool enabled = true;
 
     public double EffectsVolume { get; set; } = 0.8;
@@ -106,6 +107,7 @@ public sealed class SoundManager : IDisposable
         session.MineDefused += OnMineDefused;
         session.LevelWon += OnLevelWon;
         session.LevelLost += OnLevelLost;
+        session.ProximityArmed += OnProximityArmed;
     }
 
     public void Unsubscribe(GameSession session)
@@ -121,18 +123,36 @@ public sealed class SoundManager : IDisposable
         session.MineDefused -= OnMineDefused;
         session.LevelWon -= OnLevelWon;
         session.LevelLost -= OnLevelLost;
+        session.ProximityArmed -= OnProximityArmed;
         StopLoop();
         armorSoundTimer = -1;
     }
 
-    /// <summary>Отложенные звуки: удар по бронепластине через полсекунды после взрыва.</summary>
-    public void Update(double deltaSeconds)
+    /// <summary>
+    /// Звуки, которые зависят от времени: удар по бронепластине через полсекунды после взрыва
+    /// и тиканье мины с датчиком, всё чаще к концу отсчёта (от 0,33 до 0,1 с между тиками).
+    /// </summary>
+    public void Update(double deltaSeconds, GameSession session)
     {
-        if (armorSoundTimer < 0)
+        if (armorSoundTimer >= 0)
+        {
+            armorSoundTimer -= deltaSeconds;
+            if (armorSoundTimer < 0)
+                Play("armor_lost");
+        }
+
+        if (session.State != SessionState.Playing || session.MostUrgentTickingMine() is not { } mine)
+        {
+            tickTimer = 0;
             return;
-        armorSoundTimer -= deltaSeconds;
-        if (armorSoundTimer < 0)
-            Play("armor_lost");
+        }
+
+        tickTimer -= deltaSeconds;
+        if (tickTimer > 0)
+            return;
+        Play("proximity_tick");
+        var share = Math.Clamp(mine.TimeLeft / mine.FuseSeconds, 0, 1);
+        tickTimer = 0.1 + 0.23 * share;
     }
 
     private void OnCellEntered(object? sender, CellEnteredEventArgs e)
@@ -157,7 +177,18 @@ public sealed class SoundManager : IDisposable
     private void OnMineDefused(object? sender, DefuseResultEventArgs e)
     {
         StopLoop();
-        Play(e.WasMine ? "defuse_done" : "flag_remove");
+        Play(e.Mine switch
+        {
+            Tripwire => "wire_cut",
+            null => "flag_remove",
+            _ => "defuse_done"
+        });
+    }
+
+    private void OnProximityArmed(object? sender, MineEventArgs e)
+    {
+        Play("proximity_arm");
+        tickTimer = 0.4; // первый тик — после звука взведения
     }
 
     private void OnLevelWon(object? sender, EventArgs e) => Play("level_won");

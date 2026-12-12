@@ -52,14 +52,20 @@ public sealed class Minefield
 
     public void AddMine(Mine mine)
     {
-        var tile = this[mine.Position];
-        if (tile.Mine != null)
-            throw new InvalidOperationException($"В клетке {mine.Position} уже есть мина.");
-        if (tile.Terrain.IsSafe())
-            throw new InvalidOperationException($"В клетку {mine.Position} с рельефом {tile.Terrain} мину не закопать.");
-        if (IsInStartZone(mine.Position) || mine.Position == Exit)
-            throw new InvalidOperationException($"Мина {mine.Position} в стартовой зоне или на выходе.");
-        tile.Mine = mine;
+        var cells = mine.CoveredCells().ToList();
+        foreach (var cell in cells)
+        {
+            var tile = this[cell];
+            if (tile.Mine != null)
+                throw new InvalidOperationException($"В клетке {cell} уже есть мина.");
+            if (tile.Terrain.IsSafe())
+                throw new InvalidOperationException($"В клетку {cell} с рельефом {tile.Terrain} мину не поставить.");
+            if (IsInStartZone(cell) || cell == Exit)
+                throw new InvalidOperationException($"Мина {cell} в стартовой зоне или на выходе.");
+        }
+
+        foreach (var cell in cells)
+            this[cell].Mine = mine;
         mines.Add(mine);
     }
 
@@ -70,7 +76,7 @@ public sealed class Minefield
     /// Обезвреженные и взорванные мины тоже считаются: так цифры следа не устаревают.
     /// </summary>
     public int CountDetectableMinesAround(GridPos pos) =>
-        NeighborsInside(pos).Count(p => this[p].Mine is { IsDetectable: true });
+        NeighborsInside(pos).Select(p => this[p].Mine).OfType<Mine>().Where(m => m.IsDetectable).Distinct().Count();
 
     public int ActiveMinesLeft() => mines.Count(m => m.IsActive);
 }
