@@ -13,13 +13,20 @@ public sealed class MenuScreen : IScreen
     {
         this.context = context;
         menu = new MenuList(context.Sounds,
-            ("Сюжет", () => context.Screens.Push(new LevelSelectScreen(context))),
+            ("Сюжет", OpenStory),
             ("Песочница", () => context.Screens.Push(new SandboxSetupScreen(context))),
             ("Как играть", () => context.Screens.Push(new HowToPlayScreen(context))),
             ("Выход", context.ExitGame));
     }
 
     public void OnEnter() => context.Sounds.PlayMusic("music_menu");
+
+    private void OpenStory()
+    {
+        context.Screens.Push(new LevelSelectScreen(context));
+        if (!context.IntroSeen)
+            context.Screens.Push(new IntroScreen(context));
+    }
 
     public void Update(double deltaSeconds, InputState input)
     {

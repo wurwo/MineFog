@@ -82,3 +82,35 @@ public class MinefieldTests
         Assert.That(mine.State, Is.EqualTo(MineState.Defused));
     }
 }
+
+public class PathFinderTests
+{
+    [Test]
+    public void FindPath_GoesAroundBlockedCells()
+    {
+        var field = TestFields.Field(
+            "S.#.",
+            "..#.",
+            "....",
+            "..*E");
+
+        var path = PathFinder.FindPath(field, field.Start, field.Exit, t => !t.HasActiveMine && t.Terrain != TerrainType.Stone);
+
+        Assert.That(path[0], Is.EqualTo(field.Start));
+        Assert.That(path[^1], Is.EqualTo(field.Exit));
+        Assert.That(path, Has.Count.EqualTo(7));
+        Assert.That(path, Does.Not.Contain(new GridPos(2, 3)));
+    }
+
+    [Test]
+    public void FindPath_WithoutWay_IsEmpty()
+    {
+        var field = TestFields.Field(
+            "S.T.",
+            "..T.",
+            "TTT.",
+            "...E");
+
+        Assert.That(PathFinder.FindPath(field, field.Start, field.Exit, t => t.Terrain.IsWalkable()), Is.Empty);
+    }
+}

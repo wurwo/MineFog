@@ -35,12 +35,24 @@ public sealed class FogRenderer : IDisposable
     }
     private int builtVersion = -1;
 
-    public void Draw(Graphics g, VisibilityMap visibility, Point origin)
+    /// <param name="opacity">1 — обычный туман, меньше — туман рассеивается (после победы).</param>
+    public void Draw(Graphics g, VisibilityMap visibility, Point origin, float opacity = 1f)
     {
+        if (opacity <= 0)
+            return;
         if (bitmap == null || builtVersion != visibility.Version)
             Rebuild(visibility);
-        g.DrawImage(bitmap!, new Rectangle(origin.X, origin.Y,
-            visibility.Width * FieldRenderer.CellSize, visibility.Height * FieldRenderer.CellSize));
+        var target = new Rectangle(origin.X, origin.Y,
+            visibility.Width * FieldRenderer.CellSize, visibility.Height * FieldRenderer.CellSize);
+        if (opacity >= 1)
+        {
+            g.DrawImage(bitmap!, target);
+            return;
+        }
+
+        using var attributes = new ImageAttributes();
+        attributes.SetColorMatrix(new ColorMatrix { Matrix33 = opacity });
+        g.DrawImage(bitmap!, target, 0, 0, bitmap!.Width, bitmap.Height, GraphicsUnit.Pixel, attributes);
     }
 
     private void Rebuild(VisibilityMap visibility)
