@@ -8,7 +8,8 @@ namespace MineFog.Model;
 /// </summary>
 public sealed class Solver
 {
-    public bool CanReachExitWithoutGuessing(Minefield field)
+    /// <param name="dog">Клетка пса: тогда нужно ещё подойти к псу вплотную.</param>
+    public bool CanReachExitWithoutGuessing(Minefield field, GridPos? dog = null)
     {
         var knowledge = new Knowledge(field);
         knowledge.Visit(field.Start);
@@ -18,7 +19,7 @@ public sealed class Solver
             changed |= knowledge.LearnFromReadings();
             changed |= knowledge.LearnFromReadingPairs();
             changed |= knowledge.VisitReachableSafeCells();
-            if (knowledge.IsVisited(field.Exit))
+            if (knowledge.IsVisited(field.Exit) && (dog == null || knowledge.VisitedNear(dog.Value)))
                 return true;
             if (!changed)
                 return false;
@@ -41,6 +42,8 @@ public sealed class Solver
         }
 
         public bool IsVisited(GridPos pos) => visited.Contains(pos);
+
+        public bool VisitedNear(GridPos pos) => visited.Any(v => v.ChebyshevDistance(pos) <= 1);
 
         public void Visit(GridPos pos)
         {
@@ -122,7 +125,7 @@ public sealed class Solver
                 var cell = queue.Dequeue();
                 foreach (var next in cell.Neighbors4())
                 {
-                    if (!field.Contains(next) || !safe.Contains(next) || !seen.Add(next))
+                    if (!field.Contains(next) || !safe.Contains(next) || !field[next].Terrain.IsWalkable() || !seen.Add(next))
                         continue;
                     if (visited.Add(next))
                         changed = true;

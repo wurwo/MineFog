@@ -7,7 +7,7 @@ namespace MineFog.Model;
 /// </summary>
 public sealed class GameSession
 {
-    public GameSession(Minefield field, SessionOptions options, ILevelGoal goal)
+    public GameSession(Minefield field, SessionOptions options, ILevelGoal goal, GridPos? dogStart = null)
     {
         Field = field ?? throw new ArgumentNullException(nameof(field));
         Options = options ?? throw new ArgumentNullException(nameof(options));
@@ -17,6 +17,13 @@ public sealed class GameSession
         Flags = new FlagPouch(field.Mines.Count(m => m.IsDetectable));
         Flashlight = new Flashlight(options.BeamLength);
         Visibility = new VisibilityMap(field.Width, field.Height);
+        if (dogStart is { } dogCell)
+        {
+            if (!field.Contains(dogCell) || field[dogCell].Mine != null)
+                throw new ArgumentException("Пёс должен сидеть на клетке без мины внутри поля.", nameof(dogStart));
+            Dog = new Dog(dogCell);
+        }
+
         EnterCell(field.Start);
     }
 
@@ -31,6 +38,9 @@ public sealed class GameSession
     public FlagPouch Flags { get; }
     public VisibilityMap Visibility { get; }
     public ScoreTracker Score { get; } = new();
+
+    /// <summary>Потерявшийся пёс (только на уровне с псом).</summary>
+    public Dog? Dog { get; }
     public SessionState State { get; private set; } = SessionState.Playing;
 
     /// <summary>Показание детектора в клетке, где стоит сапёр.</summary>
@@ -49,6 +59,7 @@ public sealed class GameSession
     public event EventHandler<DefuseResultEventArgs>? MineDefused;
     public event EventHandler<MineEventArgs>? ProximityArmed;
     public event EventHandler<MineEventArgs>? TripwireSpotted;
+    public event EventHandler? DogJoined;
     public event EventHandler? LevelWon;
     public event EventHandler? LevelLost;
 
@@ -62,7 +73,7 @@ public sealed class GameSession
         if (!Turn(direction))
             return;
         var next = Sapper.Cell.Offset(direction);
-        if (Field.Contains(next) && !Field[next].BlocksMovement)
+        if (Field.Contains(next) && !Field[next].BlocksMovement && !IsDogWaitingAt(next))
             Sapper.StartStep(next);
     }
 
@@ -156,6 +167,7 @@ public sealed class GameSession
         UpdateMines(deltaSeconds);
         if (State != SessionState.Playing)
             return;
+        Dog?.Update(deltaSeconds);
 
         if (Probe.Update(deltaSeconds))
             FinishProbe();
@@ -191,6 +203,9 @@ public sealed class GameSession
         return true;
     }
 
+    /// <summary>Пёс, который ещё не присоединился, занимает свою клетку.</summary>
+    private bool IsDogWaitingAt(GridPos cell) => Dog is { IsFollowing: false } dog && dog.Cell == cell;
+
     private void CancelActions()
     {
         if (Probe.IsRunning)
@@ -215,7 +230,10 @@ public sealed class GameSession
             return;
         }
 
+        Dog?.OnSapperLeft(Sapper.PreviousCell);
         EnterCell(cell);
+        if (Dog != null && Dog.TryJoin(cell))
+            DogJoined?.Invoke(this, EventArgs.Empty);
         if (Goal.IsAchieved(this))
             Win();
     }

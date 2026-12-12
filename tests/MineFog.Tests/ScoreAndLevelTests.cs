@@ -54,6 +54,8 @@ public class LevelParserTests
         probe: 2
         armor: 1
         beam: 3
+        fog: dense
+        about: Короткое описание
         note: Первая строка\nвторая
         map:
         S.#=_
@@ -72,6 +74,8 @@ public class LevelParserTests
         Assert.That(level.ProbeCharges, Is.EqualTo(2));
         Assert.That(level.Armor, Is.EqualTo(1));
         Assert.That(level.BeamLength, Is.EqualTo(3));
+        Assert.That(level.DenseFog, Is.True);
+        Assert.That(level.Summary, Is.EqualTo("Короткое описание"));
         Assert.That(level.NoteText, Is.EqualTo("Первая строка\nвторая"));
         Assert.That(level.MapRows, Has.Count.EqualTo(3));
     }
@@ -114,17 +118,38 @@ public class SolverTests
             .OrderBy(f => f);
 
     [Test]
-    public void LevelFilesExist()
+    public void ThreeStoryLevelsExist()
     {
-        Assert.That(LevelFiles(), Is.Not.Empty);
+        Assert.That(LevelFiles().Count(), Is.EqualTo(3));
+    }
+
+    [Test]
+    public void TreesBlockSolver()
+    {
+        // Единственный проход к выходу закрыт деревьями.
+        var field = TestFields.Field(
+            "S..T..",
+            "...T..",
+            "...T.E");
+
+        Assert.That(new Solver().CanReachExitWithoutGuessing(field), Is.False);
     }
 
     [TestCaseSource(nameof(LevelFiles))]
     public void EveryLevel_CanBeFinishedWithoutGuessing(string path)
     {
-        var field = LevelParser.BuildField(LevelParser.Parse(File.ReadAllText(path)));
+        var level = LevelParser.Parse(File.ReadAllText(path));
+        var field = LevelParser.BuildField(level);
 
-        Assert.That(new Solver().CanReachExitWithoutGuessing(field), Is.True, Path.GetFileName(path));
+        Assert.That(new Solver().CanReachExitWithoutGuessing(field, LevelParser.FindDog(level)), Is.True, Path.GetFileName(path));
+    }
+
+    [TestCaseSource(nameof(LevelFiles))]
+    public void EveryLevel_StartsSession(string path)
+    {
+        var session = SessionFactory.FromLevel(LevelParser.Parse(File.ReadAllText(path)));
+
+        Assert.That(session.State, Is.EqualTo(SessionState.Playing));
     }
 
     [Test]

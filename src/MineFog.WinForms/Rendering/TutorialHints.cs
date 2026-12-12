@@ -50,7 +50,13 @@ public sealed class TutorialHints
             return "Рядом мина! Shift + стрелка — повернуться к опасной клетке на месте, F — поставить флажок.";
         if (hasFlagged && !hasDefused)
             return "Встаньте лицом к флажку и держите E 2 секунды — мина будет обезврежена.";
-        return "Камни и асфальт безопасны, под рыхлой землёй — мина. Дойдите до выхода справа. Esc — пауза.";
+        if (session.Dog is { IsFollowing: false })
+            return session.Sapper.Cell == session.Field.Exit
+                ? "Без пса уходить нельзя: найдите его и подойдите вплотную."
+                : "Где-то во дворе сидит пёс. Подойдите к нему вплотную — и он пойдёт за вами.";
+        if (session.Dog != null)
+            return "Пёс идёт за вами по расчищенным клеткам. Выведите его к выходу.";
+        return "Камни и асфальт безопасны, под рыхлой землёй — мина. Дойдите до выхода. Esc — пауза.";
     }
 
     private void OnCellEntered(object? sender, CellEnteredEventArgs e) => hasMoved |= sender is GameSession s && e.Cell != s.Field.Start;

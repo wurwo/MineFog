@@ -18,7 +18,7 @@ public sealed class GameScreen : IScreen
     private readonly GameSession session;
     private readonly GameController controller;
     private readonly FieldRenderer fieldRenderer;
-    private readonly FogRenderer fogRenderer = new();
+    private readonly FogRenderer fogRenderer;
     private readonly HudRenderer hudRenderer;
     private readonly EffectsLayer effects;
     private readonly TutorialHints hints = new();
@@ -31,6 +31,7 @@ public sealed class GameScreen : IScreen
         session = context.Campaign.StartCurrent();
         controller = new GameController(session);
         fieldRenderer = new FieldRenderer(context.Assets, context.Fonts);
+        fogRenderer = new FogRenderer(context.Campaign.Current.DenseFog);
         hudRenderer = new HudRenderer(context.Assets, context.Fonts);
         effects = new EffectsLayer(context.Assets);
     }
