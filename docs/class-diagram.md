@@ -2,6 +2,29 @@
 
 Диаграмма описывает, из каких классов будет состоять «Сапёр в тумане». Она построена по [спецификации](specification.md) и требованиям курса: строгий MVC, модель без зависимостей от WinForms, модульные тесты на модель.
 
+## Что уже есть в коде (MVP)
+
+Диаграмма ниже — целевая архитектура всей игры. В MVP реализована её часть, остальное добавляется теми же классами-наследниками и экранами:
+
+| Готово | Ещё нет |
+| --- | --- |
+| `GridPos`, `Direction`, `TerrainType`, `Tile`, `Minefield` | `Tripwire`, `ProximityMine` |
+| `Mine` → `LandMine`, `MineState` (`Armed`, `Exploded`, `Defused`) | `Dog`, `ReachExitGoal.RequireDog` |
+| `GameSession` с событиями, `Sapper`, `MineDetector`, `Flashlight`, `VisibilityMap` | Песочница: `DifficultySettings`, `SandboxGenerator`, `ClearAllMinesGoal`, `RecordTable` |
+| `TimedAction` → `Probe`, `DefuseAction`; `FlagPouch`; `ScoreTracker`, `LevelResult` | `LevelSelectScreen`, `SandboxSetupScreen` |
+| `ILevelGoal` → `ReachExitGoal`; `LevelDefinition`, `LevelParser`, `Campaign`, `SessionFactory`, `Solver` | Уровни 2 и 3 |
+| WinForms: `MainForm`, `ScreenManager`, `IScreen`, `InputState`, `GameController`, `FieldRenderer`, `FogRenderer`, `HudRenderer`, `EffectsLayer`, `SoundManager`, `AssetLibrary` | |
+| Экраны: `MenuScreen`, `NoteScreen`, `GameScreen`, `PauseScreen`, `LevelSummaryScreen`, `FinalScreen` | |
+
+Отличия кода от диаграммы:
+
+- У `Mine` пока один метод срабатывания — `ShouldExplodeOnEnter(GridPos)`; `Update(deltaSeconds)` появится вместе с `ProximityMine`.
+- Параметры сессии (броня, заряды щупа, длина луча, контрольное время) собраны в `SessionOptions`, а `GameSession` принимает их в конструкторе.
+- Решатель: `Solver.CanReachExitWithoutGuessing(Minefield)`. Он знает то же, что игрок: цифры детектора, рельеф соседних клеток (камень, асфальт, мостки безопасны; под рыхлой землёй всегда мина) и безопасную стартовую зону.
+- Короткое нажатие стрелки только поворачивает сапёра (`GameSession.TurnDelaySeconds`), удержание — ведёт. Иначе нельзя повернуться к опасной клетке, чтобы поставить флажок.
+- Разминировать (E) можно только клетку с флажком или мину, найденную щупом: иначе E стал бы бесплатным щупом. Разминирование пустой клетки под флажком засчитывается как ошибка.
+- В представлении добавлены вспомогательные классы: `GameContext` (общие сервисы экранов), `MenuList`, `UiDraw`, `Palette`, `GameFonts`, `TutorialHints` (подсказка внизу экрана), `HowToPlayScreen`.
+
 ## Слои и проекты
 
 ```mermaid

@@ -1,0 +1,287 @@
+namespace MineFog.Model;
+
+/// <summary>
+/// Одна попытка прохождения уровня. Единственная точка входа для контроллера:
+/// у каждого действия игрока есть свой метод, а Update двигает мир на шаг.
+/// Время приходит снаружи параметром, поэтому модель тестируется без окна и таймера.
+/// </summary>
+public sealed class GameSession
+{
+    /// <summary>
+    /// Короткое нажатие стрелки только поворачивает сапёра, а удержание дольше этого времени — ведёт.
+    /// Так можно посмотреть на опасную клетку (для флажка или щупа), не наступая на неё.
+    /// </summary>
+    public const double TurnDelaySeconds = 0.15;
+
+    private double turnCooldown;
+
+    public GameSession(Minefield field, SessionOptions options, ILevelGoal goal)
+    {
+        Field = field ?? throw new ArgumentNullException(nameof(field));
+        Options = options ?? throw new ArgumentNullException(nameof(options));
+        Goal = goal ?? throw new ArgumentNullException(nameof(goal));
+        Sapper = new Sapper(field.Start, options.Armor);
+        Probe = new Probe(options.ProbeCharges);
+        Flags = new FlagPouch(field.Mines.Count(m => m.IsDetectable));
+        Flashlight = new Flashlight(options.BeamLength);
+        Visibility = new VisibilityMap(field.Width, field.Height);
+        EnterCell(field.Start);
+    }
+
+    public Minefield Field { get; }
+    public SessionOptions Options { get; }
+    public ILevelGoal Goal { get; }
+    public Sapper Sapper { get; }
+    public MineDetector Detector { get; } = new();
+    public Flashlight Flashlight { get; }
+    public Probe Probe { get; }
+    public DefuseAction Defuse { get; } = new();
+    public FlagPouch Flags { get; }
+    public VisibilityMap Visibility { get; }
+    public ScoreTracker Score { get; } = new();
+    public SessionState State { get; private set; } = SessionState.Playing;
+
+    /// <summary>Показание детектора в клетке, где стоит сапёр.</summary>
+    public int CurrentReading => Field[Sapper.Cell].DetectorReading ?? 0;
+
+    public bool IsBusy => Probe.IsRunning || Defuse.IsRunning;
+
+    public event EventHandler<CellEnteredEventArgs>? CellEntered;
+    public event EventHandler<CellEventArgs>? Exploded;
+    public event EventHandler? ArmorLost;
+    public event EventHandler<CellEventArgs>? ProbeStarted;
+    public event EventHandler<ProbeResultEventArgs>? ProbeFinished;
+    public event EventHandler<FlagEventArgs>? FlagToggled;
+    public event EventHandler<CellEventArgs>? DefuseStarted;
+    public event EventHandler<CellEventArgs>? DefuseCancelled;
+    public event EventHandler<DefuseResultEventArgs>? MineDefused;
+    public event EventHandler? LevelWon;
+    public event EventHandler? LevelLost;
+
+    /// <summary>
+    /// Контроллер вызывает метод каждый кадр, пока зажата клавиша направления.
+    /// Если сапёр смотрит в другую сторону, он сначала только поворачивается; если клавишу держат
+    /// дольше <see cref="TurnDelaySeconds"/>, идёт в соседнюю клетку, когда туда можно.
+    /// Начатая проверка щупом или разминирование при этом отменяются.
+    /// </summary>
+    public void Move(Direction direction)
+    {
+        if (State != SessionState.Playing || Sapper.IsMoving)
+            return;
+        CancelActions();
+        if (Sapper.Facing != direction)
+        {
+            Sapper.TurnTo(direction);
+            turnCooldown = TurnDelaySeconds;
+            UpdateVisibility();
+            return;
+        }
+
+        if (turnCooldown > 0)
+            return;
+        var next = Sapper.Cell.Offset(direction);
+        if (Field.Contains(next) && !Field[next].BlocksMovement)
+            Sapper.StartStep(next);
+    }
+
+    /// <summary>Щуп: начать проверку клетки перед сапёром. Возвращает false, если нельзя.</summary>
+    public bool UseProbe()
+    {
+        if (!CanActOnFacingCell(out var tile) || !Probe.CanUse())
+            return false;
+        if (tile.IsVisited || tile.IsProbedSafe || tile.IsMineRevealed || tile.Terrain.IsSafe())
+            return false;
+        Probe.Begin(tile.Position);
+        ProbeStarted?.Invoke(this, new CellEventArgs(tile.Position));
+        return true;
+    }
+
+    /// <summary>Поставить или снять флажок на клетке перед сапёром.</summary>
+    public bool ToggleFlag()
+    {
+        if (!CanActOnFacingCell(out var tile))
+            return false;
+        if (tile.IsFlagged)
+        {
+            Flags.Remove(tile);
+            FlagToggled?.Invoke(this, new FlagEventArgs(tile.Position, placed: false));
+            return true;
+        }
+
+        if (!Flags.TryPlace(tile))
+            return false;
+        FlagToggled?.Invoke(this, new FlagEventArgs(tile.Position, placed: true));
+        return true;
+    }
+
+    /// <summary>
+    /// Начать разминирование клетки перед сапёром (удержание клавиши).
+    /// Разминировать можно только клетку с флажком или мину, найденную щупом:
+    /// иначе разминирование стало бы бесплатной проверкой клетки.
+    /// </summary>
+    public bool BeginDefuse()
+    {
+        if (!CanActOnFacingCell(out var tile))
+            return false;
+        var canDefuse = tile.IsFlagged || (tile.IsMineRevealed && tile.HasActiveMine);
+        if (!canDefuse)
+            return false;
+        Defuse.Begin(tile.Position);
+        DefuseStarted?.Invoke(this, new CellEventArgs(tile.Position));
+        return true;
+    }
+
+    /// <summary>Игрок отпустил клавишу раньше времени.</summary>
+    public void CancelDefuse()
+    {
+        if (!Defuse.IsRunning)
+            return;
+        var target = Defuse.Target;
+        Defuse.Cancel();
+        DefuseCancelled?.Invoke(this, new CellEventArgs(target));
+    }
+
+    /// <summary>Один шаг симуляции мира.</summary>
+    public void Update(double deltaSeconds)
+    {
+        if (State != SessionState.Playing || deltaSeconds <= 0)
+            return;
+        Score.AddTime(deltaSeconds);
+        turnCooldown = Math.Max(0, turnCooldown - deltaSeconds);
+
+        if (Sapper.Update(deltaSeconds))
+            OnSapperArrived();
+        if (State != SessionState.Playing)
+            return;
+
+        if (Probe.Update(deltaSeconds))
+            FinishProbe();
+        if (Defuse.Update(deltaSeconds))
+            FinishDefuse();
+    }
+
+    public void Pause()
+    {
+        if (State == SessionState.Playing)
+            State = SessionState.Paused;
+    }
+
+    public void Resume()
+    {
+        if (State == SessionState.Paused)
+            State = SessionState.Playing;
+    }
+
+    private bool CanActOnFacingCell(out Tile tile)
+    {
+        tile = null!;
+        if (State != SessionState.Playing || Sapper.IsMoving || IsBusy)
+            return false;
+        var target = Sapper.FacingCell();
+        if (!Field.Contains(target))
+            return false;
+        tile = Field[target];
+        return true;
+    }
+
+    private void CancelActions()
+    {
+        if (Probe.IsRunning)
+            Probe.Cancel();
+        CancelDefuse();
+    }
+
+    private void OnSapperArrived()
+    {
+        if (Sapper.IsKnockedBack)
+        {
+            Sapper.FinishKnockback();
+            UpdateVisibility();
+            return;
+        }
+
+        var cell = Sapper.Cell;
+        var mine = Field[cell].Mine;
+        if (mine != null && mine.ShouldExplodeOnEnter(cell))
+        {
+            Explode(mine);
+            return;
+        }
+
+        EnterCell(cell);
+        if (Goal.IsAchieved(this))
+            Win();
+    }
+
+    private void EnterCell(GridPos cell)
+    {
+        var tile = Field[cell];
+        var reading = Detector.Scan(Field, cell);
+        tile.DetectorReading = reading;
+        UpdateVisibility();
+        CellEntered?.Invoke(this, new CellEnteredEventArgs(cell, reading, tile.Terrain));
+    }
+
+    private void Explode(Mine mine)
+    {
+        mine.Explode();
+        var tile = Field[mine.Position];
+        tile.HasCrater = true;
+        tile.IsMineRevealed = false;
+        Score.RegisterExplosion();
+        Exploded?.Invoke(this, new CellEventArgs(mine.Position));
+
+        Sapper.TakeHit();
+        ArmorLost?.Invoke(this, EventArgs.Empty);
+        if (Sapper.Armor == 0)
+        {
+            State = SessionState.Lost;
+            LevelLost?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        Sapper.StartKnockback();
+    }
+
+    private void FinishProbe()
+    {
+        var tile = Field[Probe.Target];
+        var foundMine = tile.HasActiveMine;
+        if (foundMine)
+            tile.IsMineRevealed = true;
+        else
+            tile.IsProbedSafe = true;
+        ProbeFinished?.Invoke(this, new ProbeResultEventArgs(tile.Position, foundMine));
+    }
+
+    private void FinishDefuse()
+    {
+        var tile = Field[Defuse.Target];
+        Flags.Remove(tile);
+        var wasMine = tile.HasActiveMine;
+        if (wasMine)
+        {
+            tile.Mine!.Defuse();
+            tile.IsMineRevealed = true;
+            Score.RegisterDefused();
+        }
+        else
+        {
+            Score.RegisterWrongFlag();
+        }
+
+        MineDefused?.Invoke(this, new DefuseResultEventArgs(tile.Position, wasMine));
+    }
+
+    private void Win()
+    {
+        var wrongFlags = Field.AllTiles().Count(t => t.IsFlagged && !t.HasActiveMine);
+        for (var i = 0; i < wrongFlags; i++)
+            Score.RegisterWrongFlag();
+        State = SessionState.Won;
+        LevelWon?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void UpdateVisibility() =>
+        Visibility.Recalculate(Field, Sapper.Cell, Sapper.Facing, Flashlight);
+}

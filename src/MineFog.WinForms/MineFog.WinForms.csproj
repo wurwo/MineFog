@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- MediaPlayer из WPF умеет накладывать звуки друг на друга и на музыку (см. docs/sound-guide.md). -->
+    <UseWPF>true</UseWPF>
+    <!-- Позволяет собирать проект на Linux (запуск — на Windows или через Wine). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <RootNamespace>MineFog.WinForms</RootNamespace>
+    <AssemblyName>MineFog</AssemblyName>
+  </PropertyGroup>
+
+  <!-- С UseWPF пакет не добавляет System.IO в неявные using (конфликт имени Path с WPF), добавляем сами. -->
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MineFog.Model\MineFog.Model.csproj" />
+  </ItemGroup>
+
+  <!-- Спрайты, звуки и уровни копируются рядом с exe: игра ищет их от AppContext.BaseDirectory. -->
+  <ItemGroup>
+    <None Update="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
