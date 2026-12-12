@@ -11,6 +11,7 @@ public sealed class GameContext(
     GameFonts fonts,
     ScreenManager screens,
     Campaign campaign,
+    IRecordStorage recordStorage,
     Action exitGame)
 {
     public AssetLibrary Assets { get; } = assets;
@@ -18,6 +19,11 @@ public sealed class GameContext(
     public GameFonts Fonts { get; } = fonts;
     public ScreenManager Screens { get; } = screens;
     public Campaign Campaign { get; } = campaign;
+
+    /// <summary>Лучшее время песочницы по сложностям.</summary>
+    public RecordTable Records { get; } = recordStorage.Load();
+
+    public void SaveRecords() => recordStorage.Save(Records);
 
     public void ExitGame() => exitGame();
 }

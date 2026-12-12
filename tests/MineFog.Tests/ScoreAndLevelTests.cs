@@ -155,13 +155,27 @@ public class SolverTests
     [Test]
     public void FiftyFiftyField_IsNotSolvable()
     {
-        // Выход отрезан стеной мин: с края видно только «1», и где мина — не понять.
+        // Проход к выходу — две клетки между деревьями, мина в одной из них.
+        // Обе соседние цифры говорят «1», и какая клетка опасна — не узнать.
         var field = TestFields.Field(
-            "S..*.",
-            "....*",
-            "...*E");
+            "S.TTT",
+            "...*E",
+            ".....",
+            "..TTT");
 
         Assert.That(new Solver().CanReachExitWithoutGuessing(field), Is.False);
+    }
+
+    [Test]
+    public void KnownMine_CanBeDefusedAndCrossed()
+    {
+        // Единственный путь лежит через мину под рыхлой землёй: её видно, её можно обезвредить и пройти.
+        var field = TestFields.Field(
+            "S.TTT",
+            "...LE",
+            "..TTT");
+
+        Assert.That(new Solver().CanReachExitWithoutGuessing(field), Is.True);
     }
 
     [Test]

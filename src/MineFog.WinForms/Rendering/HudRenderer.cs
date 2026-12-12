@@ -26,7 +26,9 @@ public sealed class HudRenderer(AssetLibrary assets, GameFonts fonts)
         x += 24;
         x = DrawCounter(g, "hud/flag", session.Flags.Remaining.ToString(), x);
         x = DrawCounter(g, "hud/probe", session.Probe.Charges.ToString(), x);
-        x = DrawCounter(g, "hud/mine", session.Score.MinesDefused.ToString(), x);
+        // В песочнице счётчик показывает, сколько мин осталось, в сюжете — сколько обезврежено.
+        var mines = session.Goal is ClearAllMinesGoal ? session.Field.ActiveMinesLeft() : session.Score.MinesDefused;
+        x = DrawCounter(g, "hud/mine", mines.ToString(), x);
         var time = TimeSpan.FromSeconds(session.Score.ElapsedSeconds);
         DrawCounter(g, "hud/clock", $"{(int)time.TotalMinutes}:{time.Seconds:00}", x);
 

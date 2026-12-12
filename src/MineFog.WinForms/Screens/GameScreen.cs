@@ -1,6 +1,7 @@
 using MineFog.Model;
 using MineFog.WinForms.Controllers;
 using MineFog.WinForms.Core;
+using MineFog.WinForms.Modes;
 using MineFog.WinForms.Rendering;
 
 namespace MineFog.WinForms.Screens;
@@ -15,6 +16,7 @@ public sealed class GameScreen : IScreen
     private const int HintHeight = 34;
 
     private readonly GameContext context;
+    private readonly GameMode mode;
     private readonly GameSession session;
     private readonly GameController controller;
     private readonly FieldRenderer fieldRenderer;
@@ -25,13 +27,14 @@ public sealed class GameScreen : IScreen
     private double endTimer;
     private bool subscribed;
 
-    public GameScreen(GameContext context)
+    public GameScreen(GameContext context, GameMode mode)
     {
         this.context = context;
-        session = context.Campaign.StartCurrent();
+        this.mode = mode;
+        session = mode.CreateSession();
         controller = new GameController(session);
         fieldRenderer = new FieldRenderer(context.Assets, context.Fonts);
-        fogRenderer = new FogRenderer(context.Campaign.Current.DenseFog);
+        fogRenderer = new FogRenderer(mode.DenseFog);
         hudRenderer = new HudRenderer(context.Assets, context.Fonts);
         effects = new EffectsLayer(context.Assets);
     }
@@ -94,7 +97,8 @@ public sealed class GameScreen : IScreen
 
     public void Resume() => session.Resume();
 
-    public void Restart() => context.Screens.Replace(new GameScreen(context));
+    /// <summary>Тот же уровень (в песочнице — то же поле) с начала.</summary>
+    public void Restart() => context.Screens.Replace(new GameScreen(context, mode));
 
     public void Draw(Graphics g, Size clientSize)
     {
@@ -116,7 +120,7 @@ public sealed class GameScreen : IScreen
             DrawHint(g, viewport);
         g.Restore(state);
 
-        hudRenderer.Draw(g, session, context.Campaign.Current.Title, clientSize.Width);
+        hudRenderer.Draw(g, session, mode.Title, clientSize.Width);
         effects.DrawOverlay(g, clientSize);
     }
 
@@ -145,13 +149,5 @@ public sealed class GameScreen : IScreen
             new RectangleF(strip.X + 8, strip.Y + 7, strip.Width - 16, strip.Height), StringAlignment.Center);
     }
 
-    private void ShowSummary()
-    {
-        var level = context.Campaign.Current;
-        var won = session.State == SessionState.Won;
-        var result = session.Score.ToResult(level.Id, level.ParTimeSeconds);
-        if (won)
-            context.Campaign.Complete(result);
-        context.Screens.Push(new LevelSummaryScreen(context, this, result, won));
-    }
+    private void ShowSummary() => context.Screens.Push(mode.CreateSummary(context, this, session));
 }

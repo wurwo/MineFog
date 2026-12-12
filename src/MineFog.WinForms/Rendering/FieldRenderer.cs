@@ -58,7 +58,7 @@ public sealed class FieldRenderer(AssetLibrary assets, GameFonts fonts)
 
     private static string TerrainSprite(Tile tile, Minefield field)
     {
-        if (tile.Position == field.Exit)
+        if (field.HasExit && tile.Position == field.Exit)
             return "tiles/exit";
         if (tile.HasCrater)
             return "tiles/crater";
