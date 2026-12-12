@@ -35,11 +35,11 @@ public sealed class TutorialHints
     public string Current(GameSession session)
     {
         if (!hasMoved)
-            return "Стрелки или WASD — идти. Короткое нажатие — только повернуться. Цифра — сколько мин в 8 клетках вокруг.";
+            return "Стрелки или WASD — идти. Цифра — сколько мин в 8 клетках вокруг.";
         if (hasExploded && !hasProbed && session.Probe.Charges > 0)
             return "Не уверены в клетке? Q — щуп проверит клетку перед вами за 1 секунду.";
         if (session.CurrentReading > 0 && !hasFlagged)
-            return "Рядом мина! Повернитесь к опасной клетке и нажмите F — поставить флажок.";
+            return "Рядом мина! Shift + стрелка — повернуться к опасной клетке на месте, F — поставить флажок.";
         if (hasFlagged && !hasDefused)
             return "Встаньте лицом к флажку и держите E 2 секунды — мина будет обезврежена.";
         return "Камни и асфальт безопасны, под рыхлой землёй — мина. Дойдите до выхода справа. Esc — пауза.";

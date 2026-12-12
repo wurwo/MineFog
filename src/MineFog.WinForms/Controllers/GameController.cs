@@ -25,7 +25,13 @@ public sealed class GameController(GameSession session)
     public void HandleInput(InputState input)
     {
         if (input.LatestHeld(DirectionKeys.Keys) is { } key)
-            Session.Move(DirectionKeys[key]);
+        {
+            // Shift + стрелка — повернуться на месте, просто стрелка — идти.
+            if (input.IsDown(Keys.ShiftKey))
+                Session.Turn(DirectionKeys[key]);
+            else
+                Session.Move(DirectionKeys[key]);
+        }
 
         if (input.WasPressed(Keys.Q))
             Session.UseProbe();

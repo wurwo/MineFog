@@ -61,16 +61,26 @@ public class MovementTests
     }
 
     [Test]
-    public void ShortPress_InOtherDirection_OnlyTurns()
+    public void Move_InOtherDirection_TurnsAndStepsAtOnce()
     {
         var session = CreateSession(); // смотрит вправо
 
         session.Move(Direction.Down);
-        session.Update(0.05);
-        session.Move(Direction.Down);
 
         Assert.That(session.Sapper.Facing, Is.EqualTo(Direction.Down));
-        Assert.That(session.Sapper.IsMoving, Is.False);
+        Assert.That(session.Sapper.IsMoving, Is.True);
+    }
+
+    [Test]
+    public void Turn_ChangesFacingWithoutStepping()
+    {
+        var session = CreateSession();
+
+        session.Turn(Direction.Down);
+        session.Update(1.0);
+
+        Assert.That(session.Sapper.Facing, Is.EqualTo(Direction.Down));
+        Assert.That(session.Sapper.Cell, Is.EqualTo(new GridPos(0, 0)));
     }
 
     [Test]

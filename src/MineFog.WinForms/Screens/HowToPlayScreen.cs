@@ -15,7 +15,8 @@ public sealed class HowToPlayScreen(GameContext context, IScreen? background = n
 
     private static readonly (string Key, string Action)[] Controls =
     {
-        ("WASD / стрелки", "идти; короткое нажатие — повернуться"),
+        ("WASD / стрелки", "идти"),
+        ("Shift + стрелка", "повернуться на месте, не сходя с клетки"),
         ("F", "поставить или снять флажок перед собой"),
         ("Q", "щуп: точно проверить клетку перед собой (3 раза)"),
         ("E (держать)", "обезвредить мину под флажком (2 секунды)"),

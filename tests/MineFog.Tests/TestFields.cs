@@ -15,24 +15,13 @@ internal static class TestFields
     public static GameSession Session(SessionOptions options, params string[] rows) =>
         new(Field(rows), options, new ReachExitGoal());
 
-    /// <summary>Шагнуть (при необходимости сначала повернуться) и дождаться, пока сапёр дойдёт до клетки.</summary>
+    /// <summary>Шагнуть и дождаться, пока сапёр дойдёт до клетки.</summary>
     public static void Step(this GameSession session, Direction direction)
     {
         session.Move(direction);
-        if (!session.Sapper.IsMoving)
-        {
-            session.Update(GameSession.TurnDelaySeconds + 0.01);
-            session.Move(direction);
-        }
-
         session.Update(1.0);
     }
 
-    /// <summary>Короткое нажатие: повернуться на месте, не сходя с клетки.</summary>
-    public static void Face(this GameSession session, Direction direction)
-    {
-        session.Move(direction);
-        if (session.Sapper.IsMoving)
-            throw new InvalidOperationException("Face() вызван там, где сапёр может пойти.");
-    }
+    /// <summary>Повернуться на месте, не сходя с клетки.</summary>
+    public static void Face(this GameSession session, Direction direction) => session.Turn(direction);
 }

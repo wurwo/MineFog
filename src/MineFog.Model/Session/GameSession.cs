@@ -7,14 +7,6 @@ namespace MineFog.Model;
 /// </summary>
 public sealed class GameSession
 {
-    /// <summary>
-    /// Короткое нажатие стрелки только поворачивает сапёра, а удержание дольше этого времени — ведёт.
-    /// Так можно посмотреть на опасную клетку (для флажка или щупа), не наступая на неё.
-    /// </summary>
-    public const double TurnDelaySeconds = 0.15;
-
-    private double turnCooldown;
-
     public GameSession(Minefield field, SessionOptions options, ILevelGoal goal)
     {
         Field = field ?? throw new ArgumentNullException(nameof(field));
@@ -59,29 +51,35 @@ public sealed class GameSession
     public event EventHandler? LevelLost;
 
     /// <summary>
-    /// Контроллер вызывает метод каждый кадр, пока зажата клавиша направления.
-    /// Если сапёр смотрит в другую сторону, он сначала только поворачивается; если клавишу держат
-    /// дольше <see cref="TurnDelaySeconds"/>, идёт в соседнюю клетку, когда туда можно.
+    /// Шаг в сторону direction: сапёр сразу поворачивается и идёт в соседнюю клетку, если туда можно.
+    /// Контроллер вызывает метод каждый кадр, пока зажата стрелка, поэтому сапёр идёт непрерывно.
     /// Начатая проверка щупом или разминирование при этом отменяются.
     /// </summary>
     public void Move(Direction direction)
     {
-        if (State != SessionState.Playing || Sapper.IsMoving)
-            return;
-        CancelActions();
-        if (Sapper.Facing != direction)
-        {
-            Sapper.TurnTo(direction);
-            turnCooldown = TurnDelaySeconds;
-            UpdateVisibility();
-            return;
-        }
-
-        if (turnCooldown > 0)
+        if (!Turn(direction))
             return;
         var next = Sapper.Cell.Offset(direction);
         if (Field.Contains(next) && !Field[next].BlocksMovement)
             Sapper.StartStep(next);
+    }
+
+    /// <summary>
+    /// Повернуться на месте, не сходя с клетки: так можно посмотреть на опасную клетку
+    /// (для флажка, щупа или разминирования), не наступая на неё.
+    /// </summary>
+    public bool Turn(Direction direction)
+    {
+        if (State != SessionState.Playing || Sapper.IsMoving)
+            return false;
+        CancelActions();
+        if (Sapper.Facing != direction)
+        {
+            Sapper.TurnTo(direction);
+            UpdateVisibility();
+        }
+
+        return true;
     }
 
     /// <summary>Щуп: начать проверку клетки перед сапёром. Возвращает false, если нельзя.</summary>
@@ -147,7 +145,6 @@ public sealed class GameSession
         if (State != SessionState.Playing || deltaSeconds <= 0)
             return;
         Score.AddTime(deltaSeconds);
-        turnCooldown = Math.Max(0, turnCooldown - deltaSeconds);
 
         if (Sapper.Update(deltaSeconds))
             OnSapperArrived();
