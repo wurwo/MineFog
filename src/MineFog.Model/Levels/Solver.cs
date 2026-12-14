@@ -3,7 +3,8 @@ namespace MineFog.Model;
 /// <summary>
 /// Простой решатель: проверяет, что до выхода можно дойти одной логикой, без угадывания и без щупа.
 /// Знает то же, что игрок: цифры детектора в посещённых клетках, рельеф соседних клеток
-/// (камень, асфальт и мостки безопасны, рыхлая земля — мина) и правило безопасной стартовой зоны.
+/// (камень, асфальт и мостки безопасны, рыхлая земля — мина), растяжки перед собой (их можно перерезать)
+/// и правило безопасной стартовой зоны. Мина с датчиком для решателя — обычная мина: от неё можно отойти.
 /// </summary>
 public sealed class Solver
 {
@@ -59,6 +60,12 @@ public sealed class Solver
                     else if (terrain == TerrainType.LooseGround)
                         changed |= mines.Add(n);
                 }
+
+            // Растяжку перед собой игрок видит в луче и может перерезать: после этого клетка безопасна.
+            foreach (var cell in visited.ToList())
+                foreach (var n in cell.Neighbors4().Where(field.Contains))
+                    if (field[n].Mine is Tripwire)
+                        changed |= safe.Add(n);
 
             return changed;
         }

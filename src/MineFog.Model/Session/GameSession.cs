@@ -47,6 +47,8 @@ public sealed class GameSession
     public event EventHandler<CellEventArgs>? DefuseStarted;
     public event EventHandler<CellEventArgs>? DefuseCancelled;
     public event EventHandler<DefuseResultEventArgs>? MineDefused;
+    public event EventHandler<MineEventArgs>? ProximityArmed;
+    public event EventHandler<MineEventArgs>? TripwireSpotted;
     public event EventHandler? LevelWon;
     public event EventHandler? LevelLost;
 
@@ -151,11 +153,19 @@ public sealed class GameSession
         if (State != SessionState.Playing)
             return;
 
+        UpdateMines(deltaSeconds);
+        if (State != SessionState.Playing)
+            return;
+
         if (Probe.Update(deltaSeconds))
             FinishProbe();
         if (Defuse.Update(deltaSeconds))
             FinishDefuse();
     }
+
+    /// <summary>Самые опасные мины с датчиком, которые сейчас тикают (для звука и отсчёта на экране).</summary>
+    public ProximityMine? MostUrgentTickingMine() =>
+        Field.Mines.OfType<ProximityMine>().Where(m => m.IsTicking).MinBy(m => m.TimeLeft);
 
     public void Pause()
     {
@@ -201,7 +211,7 @@ public sealed class GameSession
         var mine = Field[cell].Mine;
         if (mine != null && mine.ShouldExplodeOnEnter(cell))
         {
-            Explode(mine);
+            Explode(mine, cell);
             return;
         }
 
@@ -219,14 +229,34 @@ public sealed class GameSession
         CellEntered?.Invoke(this, new CellEnteredEventArgs(cell, reading, tile.Terrain));
     }
 
-    private void Explode(Mine mine)
+    private void UpdateMines(double deltaSeconds)
+    {
+        foreach (var mine in Field.Mines.Where(m => m.IsActive).ToList())
+        {
+            if (mine is ProximityMine proximity && proximity.TryArm(Sapper.Cell))
+            {
+                ProximityArmed?.Invoke(this, new MineEventArgs(proximity));
+                continue; // отсчёт пойдёт со следующего кадра
+            }
+
+            if (mine.Update(deltaSeconds, Sapper.Cell))
+            {
+                Explode(mine, mine.Position);
+                if (State != SessionState.Playing)
+                    return;
+            }
+        }
+    }
+
+    /// <summary>Взрыв мины; blastCell — клетка, где осталась воронка (у растяжки — куда наступили).</summary>
+    private void Explode(Mine mine, GridPos blastCell)
     {
         mine.Explode();
-        var tile = Field[mine.Position];
-        tile.HasCrater = true;
-        tile.IsMineRevealed = false;
+        foreach (var cell in mine.CoveredCells())
+            Field[cell].IsMineRevealed = false;
+        Field[blastCell].HasCrater = true;
         Score.RegisterExplosion();
-        Exploded?.Invoke(this, new CellEventArgs(mine.Position));
+        Exploded?.Invoke(this, new CellEventArgs(blastCell));
 
         Sapper.TakeHit();
         ArmorLost?.Invoke(this, EventArgs.Empty);
@@ -237,6 +267,7 @@ public sealed class GameSession
             return;
         }
 
+        CancelActions();
         Sapper.StartKnockback();
     }
 
@@ -255,10 +286,10 @@ public sealed class GameSession
     {
         var tile = Field[Defuse.Target];
         Flags.Remove(tile);
-        var wasMine = tile.HasActiveMine;
-        if (wasMine)
+        var mine = tile.HasActiveMine ? tile.Mine : null;
+        if (mine != null)
         {
-            tile.Mine!.Defuse();
+            mine.Defuse();
             tile.IsMineRevealed = true;
             Score.RegisterDefused();
         }
@@ -267,7 +298,7 @@ public sealed class GameSession
             Score.RegisterWrongFlag();
         }
 
-        MineDefused?.Invoke(this, new DefuseResultEventArgs(tile.Position, wasMine));
+        MineDefused?.Invoke(this, new DefuseResultEventArgs(tile.Position, mine));
     }
 
     private void Win()
@@ -279,6 +310,18 @@ public sealed class GameSession
         LevelWon?.Invoke(this, EventArgs.Empty);
     }
 
-    private void UpdateVisibility() =>
+    /// <summary>Пересчитывает туман и замечает растяжки, попавшие в луч фонаря.</summary>
+    private void UpdateVisibility()
+    {
         Visibility.Recalculate(Field, Sapper.Cell, Sapper.Facing, Flashlight);
+        foreach (var wire in Field.Mines.OfType<Tripwire>())
+        {
+            var cells = wire.CoveredCells().ToList();
+            if (!wire.IsActive || Field[wire.Position].IsMineRevealed || !cells.Any(Visibility.IsLit))
+                continue;
+            foreach (var cell in cells)
+                Field[cell].IsMineRevealed = true;
+            TripwireSpotted?.Invoke(this, new MineEventArgs(wire));
+        }
+    }
 }

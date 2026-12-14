@@ -4,17 +4,19 @@ using MineFog.Model;
 namespace MineFog.WinForms.Rendering;
 
 /// <summary>Рисует рельеф, предметы на земле, сапёра, луч фонаря и след из цифр.</summary>
-public sealed class FieldRenderer(AssetLibrary assets)
+public sealed class FieldRenderer(AssetLibrary assets, GameFonts fonts)
 {
     public const int CellSize = 64;
     private const double WalkFrameSeconds = 0.12;
     private static readonly int[] WalkFrames = { 1, 0, 2, 0 };
 
     private double walkTime;
+    private double clock;
 
     public void Update(double deltaSeconds, GameSession session)
     {
         walkTime = session.Sapper.IsMoving ? walkTime + deltaSeconds : 0;
+        clock += deltaSeconds;
     }
 
     /// <summary>Слои 1–3 из гайда: рельеф, предметы, сапёр. Рисуются до тумана.</summary>
@@ -26,9 +28,8 @@ public sealed class FieldRenderer(AssetLibrary assets)
         {
             var rect = CellRect(tile.Position, origin);
             g.DrawImage(assets.GetSprite(TerrainSprite(tile, field)), rect);
-            var objectSprite = ObjectSprite(tile, revealAll);
-            if (objectSprite != null)
-                g.DrawImage(assets.GetSprite(objectSprite), rect);
+            foreach (var sprite in ObjectSprites(tile, revealAll))
+                g.DrawImage(assets.GetSprite(sprite), rect);
         }
 
         DrawSapper(g, session, origin);
@@ -72,17 +73,44 @@ public sealed class FieldRenderer(AssetLibrary assets)
         };
     }
 
-    private static string? ObjectSprite(Tile tile, bool revealAll)
+    /// <summary>Предметы на клетке снизу вверх: мина или растяжка, флажок, метка щупа.</summary>
+    private IEnumerable<string> ObjectSprites(Tile tile, bool revealAll)
     {
-        if (tile.Mine is { State: MineState.Defused })
-            return "objects/landmine_defused";
+        var visible = tile.IsMineRevealed || revealAll;
+        switch (tile.Mine)
+        {
+            case Tripwire wire when wire.IsActive && visible:
+                yield return wire.IsHorizontal ? "objects/tripwire_h" : "objects/tripwire_v";
+                if (tile.Position == wire.Position || tile.Position == wire.End)
+                    yield return "objects/tripwire_post";
+                break;
+            case Tripwire wire when wire.State == MineState.Defused:
+                // Перерезанная растяжка: остаются только столбики.
+                if (tile.Position == wire.Position || tile.Position == wire.End)
+                    yield return "objects/tripwire_post";
+                break;
+            case { State: MineState.Defused }:
+                yield return "objects/landmine_defused";
+                break;
+            case ProximityMine mine when mine.IsActive && visible:
+                yield return mine.IsTicking && BlinkOn(mine) ? "objects/proximity_mine_1" : "objects/proximity_mine_0";
+                break;
+            case { IsActive: true } when visible:
+                yield return "objects/landmine";
+                break;
+        }
+
         if (tile.IsFlagged)
-            return "objects/flag";
-        if (tile.HasActiveMine && (tile.IsMineRevealed || revealAll))
-            return "objects/landmine";
-        if (tile.IsProbedSafe && !tile.IsVisited)
-            return "objects/probe_safe";
-        return null;
+            yield return "objects/flag";
+        else if (tile.IsProbedSafe && !tile.IsVisited)
+            yield return "objects/probe_safe";
+    }
+
+    /// <summary>Мина с датчиком мигает каждые 0,25 с, в последнюю секунду — каждые 0,1 с.</summary>
+    private bool BlinkOn(ProximityMine mine)
+    {
+        var period = mine.TimeLeft < 1 ? 0.1 : 0.25;
+        return (int)(clock / period) % 2 == 0;
     }
 
     private void DrawSapper(Graphics g, GameSession session, Point origin)
@@ -122,14 +150,25 @@ public sealed class FieldRenderer(AssetLibrary assets)
 
     private void DrawDetectorBubble(Graphics g, GameSession session, Point origin)
     {
+        var pixel = SapperPixel(session.Sapper.Position, origin);
+        DrawFuseCountdown(g, session, pixel);
         if (session.Sapper.IsMoving)
             return;
-        var pixel = SapperPixel(session.Sapper.Position, origin);
         var bubble = new Rectangle(pixel.X + 30, pixel.Y - 30, 48, 48);
         g.DrawImage(assets.GetSprite("hud/detector_bubble"), bubble);
         // Цифра в спрайте показания занимает середину клетки 64×64: рисуем его уменьшенным в центр облачка.
         var digit = new Rectangle(bubble.X + 6, bubble.Y + 4, 36, 36);
         g.DrawImage(assets.GetSprite($"readings/reading_{session.CurrentReading}"), digit);
+    }
+
+    /// <summary>Отсчёт мины с датчиком над головой сапёра.</summary>
+    private void DrawFuseCountdown(Graphics g, GameSession session, Point sapperPixel)
+    {
+        if (session.MostUrgentTickingMine() is not { } mine)
+            return;
+        var text = $"{Math.Max(0, mine.TimeLeft):0.0}";
+        var color = BlinkOn(mine) ? Palette.Danger : Palette.Accent;
+        UiDraw.Text(g, text, fonts.Hud, color, new PointF(sapperPixel.X - 30, sapperPixel.Y - 28));
     }
 
     private static void DrawActionProgress(Graphics g, GameSession session, Point origin)

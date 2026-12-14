@@ -8,6 +8,4 @@ public sealed class LandMine : Mine
     }
 
     public override bool IsDetectable => true;
-
-    public override bool ShouldExplodeOnEnter(GridPos sapperCell) => IsActive && sapperCell == Position;
 }

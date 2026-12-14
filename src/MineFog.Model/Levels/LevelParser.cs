@@ -17,6 +17,9 @@ public static class LevelParser
     public const char BoardwalkChar = '_';
     public const char StartChar = 'S';
     public const char ExitChar = 'E';
+    public const char ProximityMineChar = 'P';
+    public const char TripwireHorizontalChar = '-';
+    public const char TripwireVerticalChar = '|';
 
     public static LevelDefinition Parse(string text)
     {
@@ -76,20 +79,58 @@ public static class LevelParser
         var field = new Minefield(width, height, start, exit, pos => TerrainOf(rows[pos.Y][pos.X]));
         for (var y = 0; y < height; y++)
             for (var x = 0; x < width; x++)
-                if (rows[y][x] is MineChar or LooseGroundMineChar)
-                    field.AddMine(new LandMine(new GridPos(x, y)));
+            {
+                var pos = new GridPos(x, y);
+                switch (rows[y][x])
+                {
+                    case MineChar or LooseGroundMineChar:
+                        field.AddMine(new LandMine(pos));
+                        break;
+                    case ProximityMineChar:
+                        field.AddMine(new ProximityMine(pos));
+                        break;
+                }
+            }
+
+        foreach (var wire in FindTripwires(rows))
+            field.AddMine(wire);
         return field;
     }
 
     private static TerrainType TerrainOf(char symbol) => symbol switch
     {
-        GroundChar or MineChar or StartChar or ExitChar => TerrainType.Ground,
+        GroundChar or MineChar or StartChar or ExitChar or ProximityMineChar
+            or TripwireHorizontalChar or TripwireVerticalChar => TerrainType.Ground,
         LooseGroundMineChar => TerrainType.LooseGround,
         StoneChar => TerrainType.Stone,
         AsphaltChar => TerrainType.Asphalt,
         BoardwalkChar => TerrainType.Boardwalk,
         _ => throw new FormatException($"Неизвестный символ карты «{symbol}».")
     };
+
+    /// <summary>Каждый непрерывный ряд «-» (по горизонтали) или «|» (по вертикали) — одна растяжка.</summary>
+    private static IEnumerable<Tripwire> FindTripwires(IReadOnlyList<string> rows)
+    {
+        for (var y = 0; y < rows.Count; y++)
+            for (var x = 0; x < rows[y].Length; x++)
+            {
+                if (rows[y][x] == TripwireHorizontalChar && (x == 0 || rows[y][x - 1] != TripwireHorizontalChar))
+                {
+                    var end = x;
+                    while (end + 1 < rows[y].Length && rows[y][end + 1] == TripwireHorizontalChar)
+                        end++;
+                    yield return new Tripwire(new GridPos(x, y), new GridPos(end, y));
+                }
+
+                if (rows[y][x] == TripwireVerticalChar && (y == 0 || rows[y - 1][x] != TripwireVerticalChar))
+                {
+                    var end = y;
+                    while (end + 1 < rows.Count && rows[end + 1][x] == TripwireVerticalChar)
+                        end++;
+                    yield return new Tripwire(new GridPos(x, y), new GridPos(x, end));
+                }
+            }
+    }
 
     private static GridPos FindSingle(IReadOnlyList<string> rows, char symbol)
     {

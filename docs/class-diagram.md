@@ -8,8 +8,8 @@
 
 | Готово | Ещё нет |
 | --- | --- |
-| `GridPos`, `Direction`, `TerrainType`, `Tile`, `Minefield` | `Tripwire`, `ProximityMine` |
-| `Mine` → `LandMine`, `MineState` (`Armed`, `Exploded`, `Defused`) | `Dog`, `ReachExitGoal.RequireDog` |
+| `GridPos`, `Direction`, `TerrainType`, `Tile`, `Minefield` | |
+| `Mine` → `LandMine`, `Tripwire`, `ProximityMine`; `MineState` (`Armed`, `Exploded`, `Defused`) | `Dog`, `ReachExitGoal.RequireDog` |
 | `GameSession` с событиями, `Sapper`, `MineDetector`, `Flashlight`, `VisibilityMap` | Песочница: `DifficultySettings`, `SandboxGenerator`, `ClearAllMinesGoal`, `RecordTable` |
 | `TimedAction` → `Probe`, `DefuseAction`; `FlagPouch`; `ScoreTracker`, `LevelResult` | `LevelSelectScreen`, `SandboxSetupScreen` |
 | `ILevelGoal` → `ReachExitGoal`; `LevelDefinition`, `LevelParser`, `Campaign`, `SessionFactory`, `Solver` | Уровни 2 и 3 |
@@ -18,7 +18,8 @@
 
 Отличия кода от диаграммы:
 
-- У `Mine` пока один метод срабатывания — `ShouldExplodeOnEnter(GridPos)`; `Update(deltaSeconds)` появится вместе с `ProximityMine`.
+- У `Mine` два способа сработать: `ShouldExplodeOnEnter(GridPos)` (наступили) и `Update(deltaSeconds, sapperCell)` (сработала сама, это мина с датчиком). Отсчёт мины с датчиком — `IsTicking` и `TimeLeft` вместо состояния `Ticking`. Клетки мины — `CoveredCells()`: у растяжки это вся проволока.
+- Замеченная в луче растяжка помечается как `Tile.IsMineRevealed`, как мина, найденная щупом: её видно, войти нельзя, можно перерезать клавишей E без флажка. Событие `TripwireSpotted`; у мины с датчиком — `ProximityArmed`.
 - Параметры сессии (броня, заряды щупа, длина луча, контрольное время) собраны в `SessionOptions`, а `GameSession` принимает их в конструкторе.
 - Решатель: `Solver.CanReachExitWithoutGuessing(Minefield)`. Он знает то же, что игрок: цифры детектора, рельеф соседних клеток (камень, асфальт, мостки безопасны; под рыхлой землёй всегда мина) и безопасную стартовую зону.
 - Стрелка сразу ведёт сапёра (`GameSession.Move`), а Shift + стрелка поворачивает его на месте (`GameSession.Turn`): так можно повернуться к опасной клетке, чтобы поставить флажок, не наступая на неё.

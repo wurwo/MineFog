@@ -19,14 +19,29 @@ public abstract class Mine
 
     public bool IsActive => State == MineState.Armed;
 
+    /// <summary>Клетки, которые занимает мина. Обычно одна, у растяжки — вся проволока.</summary>
+    public virtual IEnumerable<GridPos> CoveredCells()
+    {
+        yield return Position;
+    }
+
+    public bool Covers(GridPos cell) => CoveredCells().Contains(cell);
+
     /// <summary>Возвращает true, если мина должна взорваться, когда сапёр вошёл в клетку.</summary>
-    public abstract bool ShouldExplodeOnEnter(GridPos sapperCell);
+    public virtual bool ShouldExplodeOnEnter(GridPos sapperCell) => IsActive && Covers(sapperCell);
+
+    /// <summary>
+    /// Шаг времени для мин, которые живут сами по себе (мина с датчиком).
+    /// Возвращает true, если мина должна взорваться в этот кадр.
+    /// </summary>
+    public virtual bool Update(double deltaSeconds, GridPos sapperCell) => false;
 
     public void Defuse()
     {
         if (!IsActive)
             throw new InvalidOperationException("Обезвредить можно только взведённую мину.");
         State = MineState.Defused;
+        OnStateChanged();
     }
 
     public void Explode()
@@ -34,5 +49,10 @@ public abstract class Mine
         if (!IsActive)
             throw new InvalidOperationException("Взорваться может только взведённая мина.");
         State = MineState.Exploded;
+        OnStateChanged();
+    }
+
+    protected virtual void OnStateChanged()
+    {
     }
 }

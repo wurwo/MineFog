@@ -24,10 +24,18 @@ public sealed class FlagEventArgs(GridPos cell, bool placed) : EventArgs
     public bool Placed { get; } = placed;
 }
 
-public sealed class DefuseResultEventArgs(GridPos cell, bool wasMine) : EventArgs
+public sealed class DefuseResultEventArgs(GridPos cell, Mine? mine) : EventArgs
 {
     public GridPos Cell { get; } = cell;
 
+    /// <summary>Обезвреженная мина или растяжка; null — под флажком было пусто.</summary>
+    public Mine? Mine { get; } = mine;
+
     /// <summary>false — под флажком мины не было, флажок стоял по ошибке.</summary>
-    public bool WasMine { get; } = wasMine;
+    public bool WasMine => Mine != null;
+}
+
+public sealed class MineEventArgs(Mine mine) : EventArgs
+{
+    public Mine Mine { get; } = mine;
 }

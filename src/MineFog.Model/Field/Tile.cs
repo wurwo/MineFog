@@ -26,7 +26,7 @@ public sealed class Tile
     /// <summary>Щуп проверил клетку и мины не нашёл.</summary>
     public bool IsProbedSafe { get; internal set; }
 
-    /// <summary>Мина найдена щупом: её видно, наступить на неё нельзя.</summary>
+    /// <summary>Мина найдена щупом или растяжка замечена в луче: её видно, наступить нельзя, можно обезвредить.</summary>
     public bool IsMineRevealed { get; internal set; }
 
     /// <summary>Здесь взорвалась мина: осталась воронка.</summary>
