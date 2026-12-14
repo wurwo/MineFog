@@ -1,7 +1,7 @@
 namespace MineFog.Model;
 
 /// <summary>
-/// Простой решатель: проверяет, что до выхода можно дойти одной логикой, без угадывания и без щупа.
+/// Простой решатель: проверяет, что уровень проходится одной логикой, без угадывания и без щупа.
 /// Знает то же, что игрок: цифры детектора в посещённых клетках, рельеф соседних клеток
 /// (камень, асфальт и мостки безопасны, рыхлая земля — мина), растяжки перед собой (их можно перерезать)
 /// и правило безопасной стартовой зоны. Мина с датчиком для решателя — обычная мина: от неё можно отойти.
@@ -11,6 +11,22 @@ public sealed class Solver
     /// <param name="dog">Клетка пса: тогда нужно ещё подойти к псу вплотную.</param>
     public bool CanReachExitWithoutGuessing(Minefield field, GridPos? dog = null)
     {
+        var knowledge = Explore(field, k => k.IsVisited(field.Exit) && (dog == null || k.VisitedNear(dog.Value)));
+        return knowledge.IsVisited(field.Exit) && (dog == null || knowledge.VisitedNear(dog.Value));
+    }
+
+    /// <summary>
+    /// Песочница: можно ли логикой найти и обезвредить все мины. Для каждой мины нужно знать, где она,
+    /// и уметь встать к ней лицом с соседней по стороне клетки; растяжку нужно увидеть перед собой.
+    /// </summary>
+    public bool CanClearWithoutGuessing(Minefield field)
+    {
+        var knowledge = Explore(field, _ => false);
+        return field.Mines.All(knowledge.CanNeutralize);
+    }
+
+    private static Knowledge Explore(Minefield field, Func<Knowledge, bool> done)
+    {
         var knowledge = new Knowledge(field);
         knowledge.Visit(field.Start);
         while (true)
@@ -19,10 +35,8 @@ public sealed class Solver
             changed |= knowledge.LearnFromReadings();
             changed |= knowledge.LearnFromReadingPairs();
             changed |= knowledge.VisitReachableSafeCells();
-            if (knowledge.IsVisited(field.Exit) && (dog == null || knowledge.VisitedNear(dog.Value)))
-                return true;
-            if (!changed)
-                return false;
+            if (done(knowledge) || !changed)
+                return knowledge;
         }
     }
 
@@ -44,6 +58,11 @@ public sealed class Solver
         public bool IsVisited(GridPos pos) => visited.Contains(pos);
 
         public bool VisitedNear(GridPos pos) => visited.Any(v => v.ChebyshevDistance(pos) <= 1);
+
+        /// <summary>Мину можно обезвредить (растяжку — перерезать): о ней известно, и к ней можно встать лицом.</summary>
+        public bool CanNeutralize(Mine mine) => mine is Tripwire
+            ? mine.CoveredCells().Any(c => c.Neighbors4().Any(visited.Contains))
+            : mines.Contains(mine.Position) && mine.Position.Neighbors4().Any(visited.Contains);
 
         public void Visit(GridPos pos)
         {
@@ -114,7 +133,10 @@ public sealed class Solver
             return changed;
         }
 
-        /// <summary>Идёт во все безопасные клетки, до которых можно дойти шагами по сторонам.</summary>
+        /// <summary>
+        /// Идёт во все безопасные клетки, до которых можно дойти шагами по сторонам.
+        /// Известную мину рядом можно пометить флажком и обезвредить — после этого через неё тоже можно пройти.
+        /// </summary>
         public bool VisitReachableSafeCells()
         {
             var changed = false;
@@ -125,7 +147,8 @@ public sealed class Solver
                 var cell = queue.Dequeue();
                 foreach (var next in cell.Neighbors4())
                 {
-                    if (!field.Contains(next) || !safe.Contains(next) || !field[next].Terrain.IsWalkable() || !seen.Add(next))
+                    if (!field.Contains(next) || !(safe.Contains(next) || mines.Contains(next))
+                        || !field[next].Terrain.IsWalkable() || !seen.Add(next))
                         continue;
                     if (visited.Add(next))
                         changed = true;

@@ -50,6 +50,8 @@ public sealed class TutorialHints
             return "Рядом мина! Shift + стрелка — повернуться к опасной клетке на месте, F — поставить флажок.";
         if (hasFlagged && !hasDefused)
             return "Встаньте лицом к флажку и держите E 2 секунды — мина будет обезврежена.";
+        if (session.Goal is ClearAllMinesGoal)
+            return $"Песочница: найдите и обезвредьте все мины. Осталось: {session.Field.ActiveMinesLeft()}. Esc — пауза.";
         if (session.Dog is { IsFollowing: false })
             return session.Sapper.Cell == session.Field.Exit
                 ? "Без пса уходить нельзя: найдите его и подойдите вплотную."

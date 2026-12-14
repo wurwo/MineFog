@@ -287,6 +287,8 @@ public sealed class GameSession
 
         CancelActions();
         Sapper.StartKnockback();
+        if (Goal.IsAchieved(this))
+            Win();
     }
 
     private void FinishProbe()
@@ -317,6 +319,8 @@ public sealed class GameSession
         }
 
         MineDefused?.Invoke(this, new DefuseResultEventArgs(tile.Position, mine));
+        if (Goal.IsAchieved(this))
+            Win();
     }
 
     private void Win()

@@ -30,6 +30,9 @@ public sealed class Minefield
     public int Height { get; }
     public GridPos Start { get; }
     public GridPos Exit { get; }
+
+    /// <summary>У поля песочницы выхода нет: тогда Exit совпадает со стартом.</summary>
+    public bool HasExit => Exit != Start;
     public IReadOnlyList<Mine> Mines => mines;
 
     public Tile this[GridPos pos] => Contains(pos)

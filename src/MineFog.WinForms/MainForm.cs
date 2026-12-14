@@ -4,6 +4,7 @@ using MineFog.WinForms.Audio;
 using MineFog.WinForms.Core;
 using MineFog.WinForms.Rendering;
 using MineFog.WinForms.Screens;
+using MineFog.WinForms.Storage;
 using Timer = System.Windows.Forms.Timer;
 
 namespace MineFog.WinForms;
@@ -40,7 +41,7 @@ public sealed class MainForm : Form
 
         sounds.Load(AssetLibrary.SoundsRoot);
         var campaign = new Campaign(AssetLibrary.ReadLevelTexts().Select(LevelParser.Parse));
-        var context = new GameContext(assets, sounds, fonts, screens, campaign, Close);
+        var context = new GameContext(assets, sounds, fonts, screens, campaign, new JsonRecordStorage(), Close);
         screens.Replace(new MenuScreen(context));
 
         gameTimer.Tick += OnTick;

@@ -1,4 +1,5 @@
 using MineFog.WinForms.Core;
+using MineFog.WinForms.Modes;
 using MineFog.WinForms.Rendering;
 
 namespace MineFog.WinForms.Screens;
@@ -17,7 +18,7 @@ public sealed class NoteScreen(GameContext context) : IScreen
         if (key is Keys.Enter or Keys.Space)
         {
             context.Sounds.Play("ui_select");
-            context.Screens.Replace(new GameScreen(context));
+            context.Screens.Replace(new GameScreen(context, new StoryMode(context.Campaign)));
         }
         else if (key == Keys.Escape)
         {

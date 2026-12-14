@@ -14,6 +14,7 @@ public sealed class MenuScreen : IScreen
         this.context = context;
         menu = new MenuList(context.Sounds,
             ("Сюжет", () => context.Screens.Push(new LevelSelectScreen(context))),
+            ("Песочница", () => context.Screens.Push(new SandboxSetupScreen(context))),
             ("Как играть", () => context.Screens.Push(new HowToPlayScreen(context))),
             ("Выход", context.ExitGame));
     }

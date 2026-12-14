@@ -10,11 +10,12 @@
 | --- | --- |
 | `GridPos`, `Direction`, `TerrainType`, `Tile`, `Minefield` | |
 | `Mine` → `LandMine`, `Tripwire`, `ProximityMine`; `MineState` (`Armed`, `Exploded`, `Defused`) | |
-| `GameSession` с событиями, `Sapper`, `MineDetector`, `Flashlight`, `VisibilityMap` | Песочница: `DifficultySettings`, `SandboxGenerator`, `ClearAllMinesGoal`, `RecordTable` |
-| `TimedAction` → `Probe`, `DefuseAction`; `FlagPouch`; `ScoreTracker`, `LevelResult` | `SandboxSetupScreen` |
+| `GameSession` с событиями, `Sapper`, `MineDetector`, `Flashlight`, `VisibilityMap` | |
+| `TimedAction` → `Probe`, `DefuseAction`; `FlagPouch`; `ScoreTracker`, `LevelResult` | |
 | `Dog`, `ILevelGoal` → `ReachExitGoal(RequireDog)`; `LevelDefinition`, `LevelParser`, `Campaign`, `SessionFactory`, `Solver` | |
 | WinForms: `MainForm`, `ScreenManager`, `IScreen`, `InputState`, `GameController`, `FieldRenderer`, `FogRenderer`, `HudRenderer`, `EffectsLayer`, `SoundManager`, `AssetLibrary` | |
-| Экраны: `MenuScreen`, `LevelSelectScreen`, `NoteScreen`, `GameScreen`, `PauseScreen`, `LevelSummaryScreen`, `FinalScreen` | |
+| Песочница: `Difficulty`, `DifficultySettings`, `SandboxGenerator`, `ClearAllMinesGoal`, `RecordTable`, `IRecordStorage` → `JsonRecordStorage` | |
+| Экраны: `MenuScreen`, `LevelSelectScreen`, `SandboxSetupScreen`, `SandboxSummaryScreen`, `NoteScreen`, `GameScreen`, `PauseScreen`, `LevelSummaryScreen`, `FinalScreen` | |
 
 Отличия кода от диаграммы:
 
@@ -26,6 +27,8 @@
 - Разминировать (E) можно только клетку с флажком или мину, найденную щупом: иначе E стал бы бесплатным щупом. Разминирование пустой клетки под флажком засчитывается как ошибка.
 - Пёс задаётся на карте символом `D` и передаётся в `GameSession` отдельно; на уровне с псом цель — `ReachExitGoal(requireDog: true)`. Пёс идёт по клеткам, откуда ушёл сапёр, поэтому мин не задевает. Решатель тоже требует подойти к псу.
 - Добавлен рельеф `TerrainType.Tree`: мины под деревом нет, но пройти нельзя. Густой туман уровня (`fog: dense`) — свойство `LevelDefinition.DenseFog`, его читает только `FogRenderer`.
+- Решатель: ещё `Solver.CanClearWithoutGuessing(Minefield)` для песочницы — каждую мину можно вычислить и встать к ней лицом. Оба метода учитывают, что известную мину можно обезвредить и пройти через неё. У поля песочницы нет выхода: `Minefield.Exit` совпадает со стартом, `HasExit = false`. В `DifficultySettings` число мин делится на обычные, растяжки (`TripwireCount`) и мины с датчиком (`ProximityMineCount`).
+- `GameScreen` играет любой режим через `GameMode`: `StoryMode` (текущий уровень кампании) и `SandboxMode` (сложность + зерно генератора, поэтому «заново на этом поле» даёт то же поле). Режим создаёт сессию и экран итога.
 - В представлении добавлены вспомогательные классы: `GameContext` (общие сервисы экранов), `MenuList`, `UiDraw`, `Palette`, `GameFonts`, `TutorialHints` (подсказка внизу экрана), `HowToPlayScreen`.
 
 ## Слои и проекты
