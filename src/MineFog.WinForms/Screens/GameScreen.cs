@@ -24,6 +24,7 @@ public sealed class GameScreen : IScreen
     private readonly HudRenderer hudRenderer;
     private readonly EffectsLayer effects;
     private readonly TutorialHints hints = new();
+    private readonly VillageRevival revival;
     private double endTimer;
     private bool subscribed;
 
@@ -37,6 +38,7 @@ public sealed class GameScreen : IScreen
         fogRenderer = new FogRenderer(mode.DenseFog);
         hudRenderer = new HudRenderer(context.Assets, context.Fonts);
         effects = new EffectsLayer(context.Assets);
+        revival = new VillageRevival(context.Assets);
     }
 
     public void OnEnter()
@@ -72,8 +74,12 @@ public sealed class GameScreen : IScreen
         }
         else if (session.State is SessionState.Won or SessionState.Lost)
         {
+            if (session.State == SessionState.Won && !revival.IsActive)
+                revival.Start(session);
+            revival.Update(deltaSeconds);
             endTimer += deltaSeconds;
-            if (endTimer >= EndScreenDelay)
+            var delay = session.State == SessionState.Won ? Math.Max(EndScreenDelay, revival.Duration) : EndScreenDelay;
+            if (endTimer >= delay)
             {
                 ShowSummary();
                 return;
@@ -87,6 +93,12 @@ public sealed class GameScreen : IScreen
 
     public void OnKeyPressed(Keys key)
     {
+        if (key is Keys.Enter or Keys.Space && session.State is SessionState.Won or SessionState.Lost)
+        {
+            endTimer = double.MaxValue / 2; // пропустить сцену оживления и сразу показать итог
+            return;
+        }
+
         if (key != Keys.Escape || session.State != SessionState.Playing)
             return;
         session.CancelDefuse();
@@ -113,8 +125,9 @@ public sealed class GameScreen : IScreen
         var state = g.Save();
         g.SetClip(viewport);
         fieldRenderer.DrawGround(g, session, origin);
+        revival.Draw(g, origin);
         effects.DrawWorld(g, origin);
-        fogRenderer.Draw(g, session.Visibility, origin);
+        fogRenderer.Draw(g, session.Visibility, origin, revival.FogOpacity);
         fieldRenderer.DrawOverFog(g, session, origin);
         if (session.State == SessionState.Playing)
             DrawHint(g, viewport);

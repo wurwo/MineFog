@@ -25,5 +25,8 @@ public sealed class GameContext(
 
     public void SaveRecords() => recordStorage.Save(Records);
 
+    /// <summary>Заставка о деревне показывается один раз за запуск, перед первым выбором уровня.</summary>
+    public bool IntroSeen { get; set; }
+
     public void ExitGame() => exitGame();
 }
