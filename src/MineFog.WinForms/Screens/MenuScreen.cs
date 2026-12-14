@@ -13,7 +13,7 @@ public sealed class MenuScreen : IScreen
     {
         this.context = context;
         menu = new MenuList(context.Sounds,
-            ("Сюжет", StartStory),
+            ("Сюжет", () => context.Screens.Push(new LevelSelectScreen(context))),
             ("Как играть", () => context.Screens.Push(new HowToPlayScreen(context))),
             ("Выход", context.ExitGame));
     }
@@ -42,11 +42,5 @@ public sealed class MenuScreen : IScreen
         menu.Draw(g, context.Fonts.Menu, centerX, 300, 52);
         UiDraw.TextCentered(g, "↑ ↓ — выбор    Enter — подтвердить    Esc — выход", context.Fonts.Small, Palette.TextDim,
             centerX, clientSize.Height - 40);
-    }
-
-    private void StartStory()
-    {
-        context.Campaign.SelectLevel(0);
-        context.Screens.Replace(new NoteScreen(context));
     }
 }

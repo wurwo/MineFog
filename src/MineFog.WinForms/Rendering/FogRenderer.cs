@@ -13,7 +13,8 @@ public sealed class FogRenderer : IDisposable
 {
     private const int LogicalPixelsPerCell = 32; // 1 логический пиксель спрайта = 2×2 экранных
     private const int HiddenAlpha = 255;
-    private const int ExploredAlpha = 170;
+    private const int NormalExploredAlpha = 170;
+    private const int DenseExploredAlpha = 225;
     private const int VisibleAlpha = 0;
 
     private static readonly int[,] Bayer4 =
@@ -24,7 +25,14 @@ public sealed class FogRenderer : IDisposable
         { 15, 7, 13, 5 }
     };
 
+    private readonly int exploredAlpha;
     private Bitmap? bitmap;
+
+    /// <param name="denseFog">Густой туман: исследованные клетки почти не видны, когда сапёр ушёл.</param>
+    public FogRenderer(bool denseFog = false)
+    {
+        exploredAlpha = denseFog ? DenseExploredAlpha : NormalExploredAlpha;
+    }
     private int builtVersion = -1;
 
     public void Draw(Graphics g, VisibilityMap visibility, Point origin)
@@ -43,7 +51,7 @@ public sealed class FogRenderer : IDisposable
             {
                 var pos = new GridPos(x, y);
                 cellAlpha[x, y] = visibility.IsVisible(pos) ? VisibleAlpha
-                    : visibility.IsExplored(pos) ? ExploredAlpha
+                    : visibility.IsExplored(pos) ? exploredAlpha
                     : HiddenAlpha;
             }
 

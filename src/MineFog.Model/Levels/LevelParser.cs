@@ -20,6 +20,8 @@ public static class LevelParser
     public const char ProximityMineChar = 'P';
     public const char TripwireHorizontalChar = '-';
     public const char TripwireVerticalChar = '|';
+    public const char TreeChar = 'T';
+    public const char DogChar = 'D';
 
     public static LevelDefinition Parse(string text)
     {
@@ -65,7 +67,9 @@ public static class LevelParser
             ParTimeSeconds: ReadNumber(values, "par", 90),
             ProbeCharges: (int)ReadNumber(values, "probe", 3),
             Armor: (int)ReadNumber(values, "armor", 3),
-            BeamLength: (int)ReadNumber(values, "beam", 4));
+            BeamLength: (int)ReadNumber(values, "beam", 4),
+            DenseFog: values.GetValueOrDefault("fog", "") == "dense",
+            Summary: values.GetValueOrDefault("about", ""));
     }
 
     public static Minefield BuildField(LevelDefinition level)
@@ -99,14 +103,26 @@ public static class LevelParser
 
     private static TerrainType TerrainOf(char symbol) => symbol switch
     {
-        GroundChar or MineChar or StartChar or ExitChar or ProximityMineChar
+        GroundChar or MineChar or StartChar or ExitChar or ProximityMineChar or DogChar
             or TripwireHorizontalChar or TripwireVerticalChar => TerrainType.Ground,
         LooseGroundMineChar => TerrainType.LooseGround,
         StoneChar => TerrainType.Stone,
         AsphaltChar => TerrainType.Asphalt,
         BoardwalkChar => TerrainType.Boardwalk,
+        TreeChar => TerrainType.Tree,
         _ => throw new FormatException($"Неизвестный символ карты «{symbol}».")
     };
+
+    /// <summary>Клетка, где сидит потерявшийся пёс, или null, если пса на уровне нет.</summary>
+    public static GridPos? FindDog(LevelDefinition level)
+    {
+        var rows = level.MapRows;
+        for (var y = 0; y < rows.Count; y++)
+            for (var x = 0; x < rows[y].Length; x++)
+                if (rows[y][x] == DogChar)
+                    return new GridPos(x, y);
+        return null;
+    }
 
     /// <summary>Каждый непрерывный ряд «-» (по горизонтали) или «|» (по вертикали) — одна растяжка.</summary>
     private static IEnumerable<Tripwire> FindTripwires(IReadOnlyList<string> rows)

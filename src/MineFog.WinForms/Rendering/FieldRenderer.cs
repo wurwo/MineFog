@@ -32,6 +32,7 @@ public sealed class FieldRenderer(AssetLibrary assets, GameFonts fonts)
                 g.DrawImage(assets.GetSprite(sprite), rect);
         }
 
+        DrawDog(g, session, origin);
         DrawSapper(g, session, origin);
     }
 
@@ -68,6 +69,7 @@ public sealed class FieldRenderer(AssetLibrary assets, GameFonts fonts)
             TerrainType.Asphalt => "tiles/asphalt",
             TerrainType.Boardwalk => "tiles/boardwalk",
             TerrainType.LooseGround => "tiles/loose_ground",
+            TerrainType.Tree => $"tiles/ground_{variant}",
             _ when tile.IsVisited => $"tiles/grass_{variant}",
             _ => $"tiles/ground_{variant}"
         };
@@ -76,6 +78,8 @@ public sealed class FieldRenderer(AssetLibrary assets, GameFonts fonts)
     /// <summary>Предметы на клетке снизу вверх: мина или растяжка, флажок, метка щупа.</summary>
     private IEnumerable<string> ObjectSprites(Tile tile, bool revealAll)
     {
+        if (tile.Terrain == TerrainType.Tree)
+            yield return "objects/tree";
         var visible = tile.IsMineRevealed || revealAll;
         switch (tile.Mine)
         {
@@ -111,6 +115,17 @@ public sealed class FieldRenderer(AssetLibrary assets, GameFonts fonts)
     {
         var period = mine.TimeLeft < 1 ? 0.1 : 0.25;
         return (int)(clock / period) % 2 == 0;
+    }
+
+    private void DrawDog(Graphics g, GameSession session, Point origin)
+    {
+        if (session.Dog is not { } dog)
+            return;
+        var moving = dog.Position != new Vector2(dog.Cell.X, dog.Cell.Y);
+        var frame = moving && (int)(clock / 0.15) % 2 == 1 ? 1 : 0;
+        var side = dog.FacesLeft ? "left" : "right";
+        var pixel = SapperPixel(dog.Position, origin);
+        g.DrawImage(assets.GetSprite($"characters/dog_{side}_{frame}"), new Rectangle(pixel.X, pixel.Y, CellSize, CellSize));
     }
 
     private void DrawSapper(Graphics g, GameSession session, Point origin)

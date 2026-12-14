@@ -36,5 +36,5 @@ public sealed class Tile
     public bool HasActiveMine => Mine is { IsActive: true };
 
     /// <summary>Сапёр не может войти в клетку: стоит флажок или видна мина.</summary>
-    public bool BlocksMovement => IsFlagged || (IsMineRevealed && HasActiveMine);
+    public bool BlocksMovement => !Terrain.IsWalkable() || IsFlagged || (IsMineRevealed && HasActiveMine);
 }

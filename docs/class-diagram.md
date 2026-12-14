@@ -9,12 +9,12 @@
 | Готово | Ещё нет |
 | --- | --- |
 | `GridPos`, `Direction`, `TerrainType`, `Tile`, `Minefield` | |
-| `Mine` → `LandMine`, `Tripwire`, `ProximityMine`; `MineState` (`Armed`, `Exploded`, `Defused`) | `Dog`, `ReachExitGoal.RequireDog` |
+| `Mine` → `LandMine`, `Tripwire`, `ProximityMine`; `MineState` (`Armed`, `Exploded`, `Defused`) | |
 | `GameSession` с событиями, `Sapper`, `MineDetector`, `Flashlight`, `VisibilityMap` | Песочница: `DifficultySettings`, `SandboxGenerator`, `ClearAllMinesGoal`, `RecordTable` |
-| `TimedAction` → `Probe`, `DefuseAction`; `FlagPouch`; `ScoreTracker`, `LevelResult` | `LevelSelectScreen`, `SandboxSetupScreen` |
-| `ILevelGoal` → `ReachExitGoal`; `LevelDefinition`, `LevelParser`, `Campaign`, `SessionFactory`, `Solver` | Уровни 2 и 3 |
+| `TimedAction` → `Probe`, `DefuseAction`; `FlagPouch`; `ScoreTracker`, `LevelResult` | `SandboxSetupScreen` |
+| `Dog`, `ILevelGoal` → `ReachExitGoal(RequireDog)`; `LevelDefinition`, `LevelParser`, `Campaign`, `SessionFactory`, `Solver` | |
 | WinForms: `MainForm`, `ScreenManager`, `IScreen`, `InputState`, `GameController`, `FieldRenderer`, `FogRenderer`, `HudRenderer`, `EffectsLayer`, `SoundManager`, `AssetLibrary` | |
-| Экраны: `MenuScreen`, `NoteScreen`, `GameScreen`, `PauseScreen`, `LevelSummaryScreen`, `FinalScreen` | |
+| Экраны: `MenuScreen`, `LevelSelectScreen`, `NoteScreen`, `GameScreen`, `PauseScreen`, `LevelSummaryScreen`, `FinalScreen` | |
 
 Отличия кода от диаграммы:
 
@@ -24,6 +24,8 @@
 - Решатель: `Solver.CanReachExitWithoutGuessing(Minefield)`. Он знает то же, что игрок: цифры детектора, рельеф соседних клеток (камень, асфальт, мостки безопасны; под рыхлой землёй всегда мина) и безопасную стартовую зону.
 - Стрелка сразу ведёт сапёра (`GameSession.Move`), а Shift + стрелка поворачивает его на месте (`GameSession.Turn`): так можно повернуться к опасной клетке, чтобы поставить флажок, не наступая на неё.
 - Разминировать (E) можно только клетку с флажком или мину, найденную щупом: иначе E стал бы бесплатным щупом. Разминирование пустой клетки под флажком засчитывается как ошибка.
+- Пёс задаётся на карте символом `D` и передаётся в `GameSession` отдельно; на уровне с псом цель — `ReachExitGoal(requireDog: true)`. Пёс идёт по клеткам, откуда ушёл сапёр, поэтому мин не задевает. Решатель тоже требует подойти к псу.
+- Добавлен рельеф `TerrainType.Tree`: мины под деревом нет, но пройти нельзя. Густой туман уровня (`fog: dense`) — свойство `LevelDefinition.DenseFog`, его читает только `FogRenderer`.
 - В представлении добавлены вспомогательные классы: `GameContext` (общие сервисы экранов), `MenuList`, `UiDraw`, `Palette`, `GameFonts`, `TutorialHints` (подсказка внизу экрана), `HowToPlayScreen`.
 
 ## Слои и проекты

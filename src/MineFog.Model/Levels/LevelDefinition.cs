@@ -9,7 +9,9 @@ public sealed record LevelDefinition(
     double ParTimeSeconds,
     int ProbeCharges,
     int Armor,
-    int BeamLength)
+    int BeamLength,
+    bool DenseFog = false,
+    string Summary = "")
 {
     public SessionOptions ToOptions() => new(Armor, ProbeCharges, BeamLength, ParTimeSeconds);
 }

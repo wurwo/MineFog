@@ -108,6 +108,7 @@ public sealed class SoundManager : IDisposable
         session.LevelWon += OnLevelWon;
         session.LevelLost += OnLevelLost;
         session.ProximityArmed += OnProximityArmed;
+        session.DogJoined += OnDogJoined;
     }
 
     public void Unsubscribe(GameSession session)
@@ -124,6 +125,7 @@ public sealed class SoundManager : IDisposable
         session.LevelWon -= OnLevelWon;
         session.LevelLost -= OnLevelLost;
         session.ProximityArmed -= OnProximityArmed;
+        session.DogJoined -= OnDogJoined;
         StopLoop();
         armorSoundTimer = -1;
     }
@@ -184,6 +186,8 @@ public sealed class SoundManager : IDisposable
             _ => "defuse_done"
         });
     }
+
+    private void OnDogJoined(object? sender, EventArgs e) => Play("dog_bark");
 
     private void OnProximityArmed(object? sender, MineEventArgs e)
     {
